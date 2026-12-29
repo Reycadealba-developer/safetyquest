@@ -50,6 +50,7 @@
     "node_modules",
     "frontend/main.tsx",
     "frontend/vite-env.d.ts",
+    "frontend/admin/_retired",
     "frontend/teacher/_retired"
   ]
 }

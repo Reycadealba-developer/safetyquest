@@ -39,7 +39,6 @@ const { default: AcademicForms } = await import(await moduleUri(new URL("./Acade
 const { default: AcademicActionMenu } = await import(await moduleUri(new URL("./AcademicActionMenu.tsx", import.meta.url)));
 const { default: StudentDetails } = await import(await moduleUri(new URL("./StudentDetails.tsx", import.meta.url)));
 const { default: UserDetails } = await import(await moduleUri(new URL("./UserDetails.tsx", import.meta.url)));
-const { default: Reports } = await import(await moduleUri(new URL("./Reports.tsx", import.meta.url)));
 const { default: Assessment } = await import(await moduleUri(new URL("./Assessment.tsx", import.meta.url)));
 const { default: Announcements } = await import(await moduleUri(new URL("./Announcements.tsx", import.meta.url)));
 const { default: Consent } = await import(await moduleUri(new URL("./Consent.tsx", import.meta.url)));
@@ -209,28 +208,6 @@ test("a pending teacher record offers approval, and a student record swaps in le
   assert.match(studentHtml, /Learning progress/);
   assert.match(studentHtml, /Module results/);
   assert.doesNotMatch(studentHtml, /Approve account|Assign section/);
-});
-
-test("Reports groups exports by sensitivity and states each one's row count before download", () => {
-  const html = render(React.createElement(Reports));
-  assert.match(html, /Operational reports/);
-  assert.match(html, /Restricted exports/);
-  // The restricted group carries only the two learner-level exports.
-  const restricted = html.split("Restricted exports")[1];
-  assert.match(restricted, /Token-based student progress/);
-  assert.match(restricted, /Research export/);
-  assert.doesNotMatch(restricted, /Deployment summary|Adult account inventory/);
-  assert.match(html, /Generate CSV · \d+ rows/);
-  assert.match(html, /What each row contains/);
-});
-
-test("Reports says plainly which filter narrows rows and which is only recorded in the file", () => {
-  const html = render(React.createElement(Reports));
-  const bar = html.match(/<div class="reports-filter-bar">([\s\S]*?)<\/div>/)?.[1];
-  assert.ok(bar);
-  assert.match(bar, /does not remove rows yet/);
-  assert.match(html, /Whole deployment/);
-  assert.match(html, /Applies · not narrowed/);
 });
 
 test("the lesson is a prerequisite for the practical, never a scored component", () => {

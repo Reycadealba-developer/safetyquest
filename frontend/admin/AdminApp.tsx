@@ -9,7 +9,6 @@ import Announcements from "./Announcements";
 import Audit from "./Audit";
 import Consent from "./Consent";
 import Overview from "./Overview";
-import Reports from "./Reports";
 import Users from "./Users";
 import { useData } from "../shared/store";
 
@@ -18,7 +17,6 @@ const NAV = [
   ["Users", "users", "Administrators, teachers, parents, and student token records"],
   ["Academic Year", "curriculum", "Grade levels, sections, and student accounts by school year and term"],
   ["Assessment Overview", "assessment", "Which practice attempts are waiting for a teacher, and how learners scored"],
-  ["Reports", "reports", "Scope-bound exports with filters, versions, and completeness notes"],
   ["Announcements", "announcements", "Messages to teachers, parents, or children"],
   ["Consent & Parent Links", "consent", "Signed permission forms and which parent may see which child"],
   ["Audit & Data Lifecycle", "audit", "What administrators have done, and deleting the study data afterwards"],
@@ -73,7 +71,6 @@ function AdminShell({ onSignOut }: { onSignOut: () => void }) {
         {page === "Users" && <Users />}
         {page === "Academic Year" && <AcademicYears key={academicVisit} />}
         {page === "Assessment Overview" && <Assessment />}
-        {page === "Reports" && <Reports />}
         {page === "Announcements" && <Announcements />}
         {page === "Consent & Parent Links" && <Consent />}
         {page === "Audit & Data Lifecycle" && <Audit />}

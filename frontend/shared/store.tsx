@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
 import type { LessonBank } from "../../shared/lesson-content";
+import type { TestScore } from "../../shared/scoring";
 import {
   INITIAL_ACADEMIC_YEARS, INITIAL_ACADEMIC_TERMS, INITIAL_GRADE_LEVELS, INITIAL_ANNOUNCEMENTS, INITIAL_ASSESSMENTS, INITIAL_ASSIGNMENTS, INITIAL_AUDIT, INITIAL_LINKS, INITIAL_MODULES, INITIAL_SECTIONS, INITIAL_SETTINGS, INITIAL_USERS,
   type AcademicYear, type AcademicTerm, type GradeLevel, type Announcement, type AssessmentRow, type Assignment, type Audit, type GuardianLink, type Module, type Section, type Settings, type User,
@@ -11,6 +12,9 @@ export type LearningProgressRow = {
   moduleId: number;
   learned: boolean;
   quiz: number;
+  /** The same questions before the lesson and after the practical. */
+  pre?: TestScore;
+  post?: TestScore;
   updatedAt: string;
 };
 

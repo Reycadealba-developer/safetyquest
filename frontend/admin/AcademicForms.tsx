@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { GRADE_LEVELS, isStudyGrade } from "../../shared/grades";
 import type { AcademicTerm, AcademicYear, GradeLevel, Section, User } from "../shared/demo";
 import { useData } from "../shared/store";
 import { Field, Modal, Note } from "../shared/ui";
@@ -56,17 +57,22 @@ function GradeForm({ target, onClose }: { target: Extract<AcademicForm, { kind: 
   const year = academicYears.find(row => row.id === target.yearId);
   const [error, setError] = useState("");
   const hasSections = !!existing && sections.some(section => section.grade === existing.level && academicTerms.some(term => term.id === section.termId && term.academicYearId === target.yearId));
+  // An older workspace may hold a grade outside the study; it stays selectable on its own record only.
+  const levels = existing && !isStudyGrade(existing.level) ? [existing.level, ...GRADE_LEVELS] : [...GRADE_LEVELS];
   return <Modal title={existing ? "Edit Grade Level" : "Add Grade Level"} note={`SY ${year?.name}`} onClose={onClose}>
     <form className="sa-form" onSubmit={event => {
       event.preventDefault(); const data = new FormData(event.currentTarget); const level = String(Number(text(data, "level")));
-      if (!year || !Number.isInteger(Number(level)) || Number(level) < 1 || Number(level) > 12) { setError("Choose a grade level from 1 to 12."); return; }
+      if (!year || (!isStudyGrade(level) && existing?.level !== level)) { setError("Choose Grade 4, 5, or 6."); return; }
       if (grades.some(row => row.academicYearId === year.id && row.level === level && row.id !== existing?.id)) { setError("This grade level already exists in the selected academic year."); return; }
       if (hasSections && existing?.level !== level) { setError("A grade level with sections cannot be renumbered."); return; }
       const next: GradeLevel = { id: existing?.id ?? id("grade"), academicYearId: year.id, level };
       setGrades(rows => existing ? rows.map(row => row.id === next.id ? next : row) : [...rows, next]);
       log(existing ? "Grade level updated" : "Grade level created", `Grade ${level} · SY ${year.name}`); say(`Grade ${level} saved.`); onClose();
     }}>
-      <Field label="Grade level"><input name="level" type="number" min={1} max={12} step={1} required defaultValue={existing?.level} readOnly={hasSections} autoFocus /></Field>
+      <Field label="Grade level"><select name="level" required defaultValue={existing?.level ?? ""} autoFocus>
+        <option value="" disabled>Choose a grade level</option>
+        {levels.map(level => <option key={level} value={level} disabled={hasSections && existing?.level !== level}>Grade {level}</option>)}
+      </select></Field>
       {hasSections && <Note>This grade already contains sections, so its number is locked.</Note>}
       {error && <p className="account-error" role="alert">{error}</p>}
       <button type="submit" className="sa-primary">{existing ? "Save Changes" : "Add Grade Level"}</button>

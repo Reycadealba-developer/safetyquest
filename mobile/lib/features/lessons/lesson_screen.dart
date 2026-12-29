@@ -5,6 +5,8 @@ import 'package:safetyquest_mobile/core/api/quest_api.dart';
 import 'package:safetyquest_mobile/core/theme/clay_icon.dart';
 import 'package:safetyquest_mobile/core/theme/quest_theme.dart';
 import 'package:safetyquest_mobile/features/lessons/answer_record.dart';
+import 'package:safetyquest_mobile/features/lessons/knowledge_checks.dart';
+import 'package:safetyquest_mobile/features/lessons/knowledge_test_view.dart';
 import 'package:safetyquest_mobile/features/lessons/lesson_catalog.dart';
 import 'package:safetyquest_mobile/features/lessons/lesson_models.dart';
 import 'package:safetyquest_mobile/features/lessons/lesson_widgets.dart';
@@ -12,12 +14,24 @@ import 'package:safetyquest_mobile/features/lessons/quiz_view.dart';
 import 'package:safetyquest_mobile/features/lessons/scene_view.dart';
 import 'package:safetyquest_mobile/features/lessons/simulation_view.dart';
 
-enum _Stage { intro, story, quiz, practiceIntro, simulation, results }
+enum _Stage {
+  intro,
+  preTest,
+  preTestDone,
+  story,
+  quiz,
+  practiceIntro,
+  simulation,
+  results,
+  postTest,
+  testResults,
+}
 
 enum _QuestStepState { locked, current, done }
 
 /// One module, start to finish: Phase 1 (story and quiz), then Phase 2
-/// (practical simulation) when the teacher has unlocked it.
+/// (practical simulation) when the teacher has unlocked it. A pre-test comes
+/// before all of it and a post-test, with the same questions, after.
 class LessonScreen extends StatefulWidget {
   const LessonScreen({
     super.key,
@@ -53,6 +67,18 @@ class _LessonScreenState extends State<LessonScreen> {
   bool submitted = false;
   String? submitError;
 
+  /// Pre-test and post-test percents, null until each is taken.
+  int? preScore;
+  int? postScore;
+
+  /// Whether Learn and Check are finished, now or before.
+  late bool learned = widget.progress.learned;
+
+  /// Whether a practical run has ended, passed or not.
+  late bool practiced =
+      widget.lesson['practiced'] == true || widget.lesson['completed'] == true;
+  List<Map<String, dynamic>> postAnswers = const [];
+
   /// The run being sent, fixed when it ends so a resend never changes it.
   Map<String, dynamic>? run;
 
@@ -62,7 +88,26 @@ class _LessonScreenState extends State<LessonScreen> {
     // A run still waiting to reach the server has already used this try.
     if (!preview) {
       PendingAttempts.has(widget.studentId, moduleId).then((waiting) {
-        if (waiting && mounted) setState(() => attemptsLeft = 0);
+        if (waiting && mounted) {
+          setState(() {
+            attemptsLeft = 0;
+            practiced = true;
+          });
+        }
+      });
+      preScore =
+          widget.progress.preScore ??
+          (widget.lesson['preScore'] as num?)?.toInt();
+      postScore =
+          widget.progress.postScore ??
+          (widget.lesson['postScore'] as num?)?.toInt();
+      // A test taken offline is done, even before the school has it.
+      PendingTests.all(widget.studentId).then((rows) {
+        if (!mounted || rows.isEmpty) return;
+        setState(() {
+          preScore ??= PendingTests.scoreIn(rows, moduleId, 'pre');
+          postScore ??= PendingTests.scoreIn(rows, moduleId, 'post');
+        });
       });
     }
     quizPercent = widget.progress.quizBest > 0
@@ -77,6 +122,28 @@ class _LessonScreenState extends State<LessonScreen> {
   /// A built-in lesson opened from the Lesson tab without a school assignment.
   /// Every phase plays, but nothing is sent to the teacher.
   bool get preview => widget.lesson['preview'] == true;
+
+  List<QuizQuestion> get testQuestions =>
+      knowledgeChecks[content.key] ?? const [];
+
+  /// The pre-test is due only while the lesson is still unread: afterwards it
+  /// could no longer show what the learner knew before. A preview has no tests,
+  /// since seeing the questions there would spoil the real pre-test.
+  bool get preDue =>
+      !preview &&
+      testQuestions.isNotEmpty &&
+      preScore == null &&
+      !learned &&
+      !practiced;
+
+  /// The post-test needs a pre-test to compare with. It opens after a practical
+  /// run, or after the Check when the lesson was assigned without a practical.
+  bool get postDue =>
+      preScore != null &&
+      postScore == null &&
+      testQuestions.isNotEmpty &&
+      learned &&
+      (practiced || widget.lesson['learnOnly'] == true);
 
   /// The school's official score for this lesson (newest published attempt,
   /// teacher grade first), the same number the web consoles show. Only a
@@ -152,6 +219,7 @@ class _LessonScreenState extends State<LessonScreen> {
         ],
       };
       attemptsLeft = attemptsLeft > 0 ? attemptsLeft - 1 : 0;
+      practiced = true;
     }
     await PendingAttempts.save(widget.studentId, run!);
     setState(() {
@@ -212,6 +280,34 @@ class _LessonScreenState extends State<LessonScreen> {
         await PendingProgress.save(widget.studentId, data);
       }
     }
+  }
+
+  /// Keeps a finished test on the phone first, then sends it.
+  Future<void> finishTest(
+    String test,
+    List<Map<String, dynamic>> answers,
+  ) async {
+    final pre = test == 'pre';
+    void keep(int score) => pre ? preScore = score : postScore = score;
+    keep(testPercent(answers));
+    if (!pre) postAnswers = answers;
+    go(pre ? _Stage.preTestDone : _Stage.testResults);
+    final row = {
+      'studentId': widget.studentId,
+      'moduleId': moduleId,
+      'test': test,
+      'answers': answers,
+    };
+    await PendingTests.save(row);
+    // The score on record wins: this test may have been taken on another phone.
+    final recorded = await PendingTests.send(widget.api, row);
+    if (recorded != null && mounted) setState(() => keep(recorded));
+    await ProgressStore.record(
+      widget.studentId,
+      moduleId,
+      preScore: preScore,
+      postScore: postScore,
+    );
   }
 
   Future<void> finishSimulation() async {
@@ -337,6 +433,17 @@ class _LessonScreenState extends State<LessonScreen> {
                       key: ValueKey(stage),
                       child: switch (stage) {
                         _Stage.intro => _intro(),
+                        _Stage.preTest => KnowledgeTestView(
+                          questions: testQuestions,
+                          onDone: (answers) => finishTest('pre', answers),
+                        ),
+                        _Stage.preTestDone => _preTestDone(),
+                        _Stage.postTest => KnowledgeTestView(
+                          questions: testQuestions,
+                          shuffle: true,
+                          onDone: (answers) => finishTest('post', answers),
+                        ),
+                        _Stage.testResults => _testResults(),
                         _Stage.story => _story(),
                         _Stage.quiz => QuizView(
                           questions: content.quiz,
@@ -348,6 +455,7 @@ class _LessonScreenState extends State<LessonScreen> {
                           onDone: (correct, answers) async {
                             quizPercent = (correct / content.quiz.length * 100)
                                 .round();
+                            learned = true;
                             await ProgressStore.record(
                               widget.studentId,
                               moduleId,
@@ -405,6 +513,10 @@ class _LessonScreenState extends State<LessonScreen> {
 
   ({String phase, String subtitle}) get _phaseMeta => switch (stage) {
         _Stage.intro => (phase: 'Quest', subtitle: content.title),
+        _Stage.preTest || _Stage.preTestDone =>
+          (phase: 'Pre-test', subtitle: 'Before the lesson'),
+        _Stage.postTest || _Stage.testResults =>
+          (phase: 'Post-test', subtitle: 'After the lesson'),
         _Stage.story => (phase: 'Phase 1', subtitle: 'Learn'),
         _Stage.quiz => (phase: 'Phase 1', subtitle: 'Check'),
         _Stage.practiceIntro =>
@@ -423,7 +535,7 @@ class _LessonScreenState extends State<LessonScreen> {
     );
   }
 
-  bool get _storyDone => widget.progress.learned;
+  bool get _storyDone => learned;
   bool get _simDone =>
       savedPractical >= widget.passMark ||
       widget.lesson['completed'] == true;
@@ -439,6 +551,20 @@ class _LessonScreenState extends State<LessonScreen> {
   }
 
   ({String label, VoidCallback? onPressed, IconData icon}) _primaryCta() {
+    if (preDue) {
+      return (
+        label: 'Start Pre-test',
+        onPressed: () => go(_Stage.preTest),
+        icon: PhosphorIconsBold.arrowRight,
+      );
+    }
+    if (postDue) {
+      return (
+        label: 'Start Post-test',
+        onPressed: () => go(_Stage.postTest),
+        icon: PhosphorIconsBold.arrowRight,
+      );
+    }
     // Teacher-granted retake: try again even after a finished quest.
     if (_simDone && attemptsLeft > 0 && practiceOpen) {
       return (
@@ -498,6 +624,7 @@ class _LessonScreenState extends State<LessonScreen> {
     final title = widget.lesson['name'] as String? ?? content.title;
     final cta = _primaryCta();
     final quizCount = content.quiz.length;
+    final hasTests = preDue || preScore != null;
 
     return Column(
       children: [
@@ -551,18 +678,27 @@ class _LessonScreenState extends State<LessonScreen> {
                 const SizedBox(height: 14),
                 _questPath(
                   stages: [
+                    if (hasTests)
+                      (
+                        verb: 'BEFORE',
+                        title: 'Pre-test',
+                        detail: '${testQuestions.length} questions to see what you already know',
+                        state: preDue
+                            ? _QuestStepState.current
+                            : _QuestStepState.done,
+                      ),
                     (
-                      code: '01',
                       verb: 'PHASE 1',
                       title: 'Learn',
                       detail:
                           'Story moments that teach what to do before, during, and after.',
                       state: _storyDone
                           ? _QuestStepState.done
+                          : preDue
+                          ? _QuestStepState.locked
                           : _QuestStepState.current,
                     ),
                     (
-                      code: '02',
                       verb: 'PHASE 1',
                       title: 'Check',
                       detail: '$quizCount quick questions',
@@ -571,7 +707,6 @@ class _LessonScreenState extends State<LessonScreen> {
                           : _QuestStepState.done,
                     ),
                     (
-                      code: '03',
                       verb: 'PHASE 2',
                       title: 'Practical simulation',
                       detail: !practiceOpen
@@ -585,8 +720,20 @@ class _LessonScreenState extends State<LessonScreen> {
                               ? _QuestStepState.current
                               : _QuestStepState.locked),
                     ),
+                    if (hasTests)
+                      (
+                        verb: 'AFTER',
+                        title: 'Post-test',
+                        detail: postScore == null
+                            ? 'The same questions, to see how much you learned'
+                            : 'You scored $postScore%',
+                        state: postScore != null
+                            ? _QuestStepState.done
+                            : postDue
+                            ? _QuestStepState.current
+                            : _QuestStepState.locked,
+                      ),
                     (
-                      code: '04',
                       verb: 'REWARD',
                       title: 'Earn your badge',
                       detail: _simDone
@@ -598,6 +745,10 @@ class _LessonScreenState extends State<LessonScreen> {
                     ),
                   ],
                 ),
+                if (preScore != null && postScore != null) ...[
+                  const SizedBox(height: 24),
+                  TestComparison(pre: preScore!, post: postScore!),
+                ],
                 const SizedBox(height: 28),
                 const Text(
                   'REWARD',
@@ -697,7 +848,6 @@ class _LessonScreenState extends State<LessonScreen> {
   Widget _questPath({
     required List<
             ({
-              String code,
               String verb,
               String title,
               String detail,
@@ -708,7 +858,7 @@ class _LessonScreenState extends State<LessonScreen> {
     return Column(
       children: [
         for (var i = 0; i < stages.length; i++) ...[
-          _questStep(stages[i]),
+          _questStep('${i + 1}'.padLeft(2, '0'), stages[i]),
           if (i < stages.length - 1)
             Padding(
               padding: const EdgeInsets.only(left: 15),
@@ -729,8 +879,8 @@ class _LessonScreenState extends State<LessonScreen> {
   }
 
   Widget _questStep(
+    String code,
     ({
-      String code,
       String verb,
       String title,
       String detail,
@@ -773,7 +923,7 @@ class _LessonScreenState extends State<LessonScreen> {
             child: done
                 ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
                 : Text(
-                    stage.code,
+                    code,
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w800,
@@ -813,6 +963,137 @@ class _LessonScreenState extends State<LessonScreen> {
                     fontWeight: FontWeight.w600,
                     color: muted,
                   ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _preTestDone() => Column(
+    children: [
+      Expanded(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+            child: Column(
+              children: [
+                const Clay3DIcon(
+                  icon: PhosphorIconsFill.checkCircle,
+                  color: QuestColors.coral,
+                  size: 132,
+                ),
+                const SizedBox(height: 24),
+                Text(
+                  'Pre-test done!',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.headlineMedium?.copyWith(fontSize: 24),
+                ),
+                const SizedBox(height: 8),
+                const Text(
+                  'Not sure about some answers? That is okay. Learn the lesson '
+                  'now, then answer the same questions again at the end. You '
+                  'will see both scores then.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 15,
+                    height: 1.45,
+                    fontWeight: FontWeight.w600,
+                    color: QuestColors.muted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+        child: QuestButton(
+          'Start the lesson',
+          onPressed: () => go(_Stage.story),
+          icon: PhosphorIconsBold.arrowRight,
+        ),
+      ),
+    ],
+  );
+
+  Widget _testResults() => SingleChildScrollView(
+    padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TestComparison(pre: preScore!, post: postScore!),
+        const SizedBox(height: 22),
+        Text(
+          'Your post-test answers',
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 10),
+        for (final row in postAnswers)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _testAnswer(row),
+          ),
+        const SizedBox(height: 8),
+        QuestButton(
+          'Back to my quests',
+          onPressed: () => Navigator.pop(context, true),
+          icon: PhosphorIconsBold.house,
+        ),
+      ],
+    ),
+  );
+
+  Widget _testAnswer(Map<String, dynamic> row) {
+    final ok = row['correct'] == true;
+    TextStyle style(double size, FontWeight weight, Color color) => TextStyle(
+      fontSize: size,
+      height: 1.35,
+      fontWeight: weight,
+      color: color,
+    );
+    return ClayCard(
+      color: ok
+          ? QuestColors.mint.withValues(alpha: .55)
+          : QuestColors.peach.withValues(alpha: .45),
+      padding: const EdgeInsets.all(14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            ok ? Icons.check_circle_rounded : Icons.cancel_rounded,
+            semanticLabel: ok ? 'Correct' : 'Not correct',
+            size: 22,
+            color: ok ? const Color(0xFF2F6B4C) : QuestColors.coral,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  row['prompt'] as String,
+                  style: style(13, FontWeight.w800, QuestColors.ink),
+                ),
+                const SizedBox(height: 4),
+                if (!ok)
+                  Text(
+                    'Your answer: ${row['chose']}',
+                    style: style(12.5, FontWeight.w600, QuestColors.muted),
+                  ),
+                Text(
+                  'Right answer: ${row['expected']}',
+                  style: style(12.5, FontWeight.w700, QuestColors.ink),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  row['explain'] as String,
+                  style: style(12.5, FontWeight.w600, QuestColors.muted),
                 ),
               ],
             ),
@@ -1011,14 +1292,20 @@ class _LessonScreenState extends State<LessonScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
             child: QuestButton(
-              canPractice ? 'Start Simulation' : 'Back to quests',
+              canPractice
+                  ? 'Start Simulation'
+                  : postDue
+                  ? 'Start Post-test'
+                  : 'Back to quests',
               onPressed: canPractice
                   ? () {
                       startRun();
                       go(_Stage.simulation);
                     }
+                  : postDue
+                  ? () => go(_Stage.postTest)
                   : () => Navigator.pop(context, true),
-              icon: canPractice
+              icon: canPractice || postDue
                   ? PhosphorIconsBold.arrowRight
                   : PhosphorIconsBold.house,
             ),
@@ -1482,10 +1769,18 @@ class _LessonScreenState extends State<LessonScreen> {
                   : 'Score saved automatically ($practical%). Ask your teacher only if something went wrong.',
             ),
           const SizedBox(height: 18),
+          if (postDue) ...[
+            QuestButton(
+              'Start Post-test',
+              onPressed: submitting ? null : () => go(_Stage.postTest),
+            ),
+            const SizedBox(height: 10),
+          ],
           QuestButton(
             'Back to my quests',
             onPressed: submitting ? null : () => Navigator.pop(context, true),
             icon: PhosphorIconsBold.house,
+            tone: postDue ? QuestButtonTone.soft : QuestButtonTone.accent,
           ),
         ],
       ),

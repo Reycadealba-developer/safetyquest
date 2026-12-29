@@ -3,7 +3,7 @@ import autoTable from "jspdf-autotable";
 import type { AssessmentRow, Module, Section, User } from "../shared/demo";
 import { TOTAL_LESSONS, allLessons, standingFor, type ClassLesson } from "./classData";
 import type { LearningProgressRow } from "../shared/store";
-import { averageScore, officialResults } from "../../shared/scoring";
+import { averageScore, officialResults, signed, testGains, testPercent } from "../../shared/scoring";
 
 const nameOf = (student: User) => student.studentName?.trim() || student.name;
 
@@ -71,8 +71,12 @@ export function downloadScorecardsPdf(options: {
     const average = averageScore(officialResults(rows, student.id));
     const lines = lessons.map(({ module }) => {
       const standing = standingFor(student, module.id, rows, passMark, progress);
+      const gains = testGains([standing]);
       return [
         module.name,
+        standing.pre ? `${testPercent(standing.pre)}%` : "-",
+        standing.post ? `${testPercent(standing.post)}%` : "-",
+        gains ? signed(gains.gain) : "-",
         standing.quizBest === null ? "-" : `${standing.quizBest}%`,
         standing.score === null ? "-" : `${standing.score}%`,
         standing.passed === null
@@ -123,21 +127,24 @@ export function downloadScorecardsPdf(options: {
     autoTable(doc, {
       startY: y + 62,
       margin: { left: margin, right: margin },
-      head: [["Lesson", "Check", "Practical", "Standing", "Reaction", "Review"]],
-      body: lines.length ? lines : [["No lessons are open for this class yet.", "", "", "", "", ""]],
+      head: [["Lesson", "Pre-test", "Post-test", "Gain", "Check", "Practical", "Standing", "Reaction", "Review"]],
+      body: lines.length ? lines : [["No lessons are open for this class yet.", "", "", "", "", "", "", "", ""]],
       theme: "grid",
       styles: { font: "helvetica", fontSize: 9, textColor: INK, lineColor: LINE, lineWidth: 0.5, cellPadding: 5 },
       headStyles: { fillColor: CORAL, textColor: [255, 255, 255], fontStyle: "bold", fontSize: 8.5 },
       alternateRowStyles: { fillColor: PAPER },
       columnStyles: {
-        1: { halign: "center", cellWidth: 48 },
-        2: { halign: "center", cellWidth: 56 },
-        3: { cellWidth: 82 },
-        4: { halign: "center", cellWidth: 54 },
-        5: { cellWidth: 82 },
+        1: { halign: "center", cellWidth: 46 },
+        2: { halign: "center", cellWidth: 50 },
+        3: { halign: "center", cellWidth: 36 },
+        4: { halign: "center", cellWidth: 42 },
+        5: { halign: "center", cellWidth: 50 },
+        6: { cellWidth: 66 },
+        7: { halign: "center", cellWidth: 50 },
+        8: { cellWidth: 62 },
       },
       didParseCell: cell => {
-        if (cell.section !== "body" || cell.column.index !== 3) return;
+        if (cell.section !== "body" || cell.column.index !== 6) return;
         if (cell.cell.raw === "Fail") cell.cell.styles.textColor = CORAL;
         if (cell.cell.raw === "Pass") cell.cell.styles.textColor = GREEN;
       },

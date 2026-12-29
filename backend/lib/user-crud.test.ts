@@ -42,3 +42,17 @@ test("legacy null section switches are normalized before saving", () => {
   assert.equal(parsed.sections[0].practicalOpen, undefined);
   assert.doesNotThrow(() => validateState(parsed, previous, "admin"));
 });
+
+test("only Grades 4 to 6 can be added, while an older grade can still be saved", () => {
+  const previous = initial();
+  previous.academicYears = [{ id: "year", name: "2026-2027", status: "Active" }];
+  previous.grades = [{ id: "old", academicYearId: "year", level: "3" }];
+  for (const level of ["4", "5", "6"]) {
+    const next = structuredClone(previous); next.grades.push({ id: "new", academicYearId: "year", level });
+    assert.doesNotThrow(() => validateState(next, previous, "admin"));
+  }
+  const added = structuredClone(previous); added.grades.push({ id: "new", academicYearId: "year", level: "7" });
+  assert.throws(() => validateState(added, previous, "admin"), /Grades 4, 5 and 6/);
+  const changed = structuredClone(previous); changed.grades[0].level = "2";
+  assert.throws(() => validateState(changed, previous, "admin"), /Grades 4, 5 and 6/);
+});

@@ -74,8 +74,11 @@ export const GET = endpoint(async () => {
   return json({
     ...state,
     lessonQuestions,
-    progress: progress.map(({ studentId, sectionId, moduleId, learned, quiz, updatedAt }) => ({
+    progress: progress.map(({ studentId, sectionId, moduleId, learned, quiz, pre, post, updatedAt }) => ({
       studentId, sectionId, moduleId, learned, quiz, updatedAt,
+      // Scores only: the full answers stay in the database.
+      ...(pre ? { pre: { correct: pre.correct, total: pre.total } } : {}),
+      ...(post ? { post: { correct: post.correct, total: post.total } } : {}),
     })),
     revision: workspace.revision,
     audit: [],

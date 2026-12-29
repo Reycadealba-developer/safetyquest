@@ -40,7 +40,7 @@ export default function ResetDialog({ title, scopeLabel, students, attempts, onC
 
     <ul className="reset-effects">
       <li className="is-removed"><span><Icon name="close" /></span><div><strong>Practical attempts are deleted</strong><small>Scores, decision accuracy, reaction times, and any published feedback on them go with the attempt.</small></div></li>
-      <li className="is-removed"><span><Icon name="close" /></span><div><strong>Lesson progress rolls back</strong><small>Learn and Check are cleared, with the Check scores. Affected learners read the lesson again from the beginning.</small></div></li>
+      <li className="is-removed"><span><Icon name="close" /></span><div><strong>Lesson progress rolls back</strong><small>Learn and Check are cleared, with the Check, pre-test and post-test scores. Affected learners read the lesson again from the beginning.</small></div></li>
       <li className="is-kept"><span><Icon name="check" /></span><div><strong>Lesson content is untouched</strong><small>Story pages, questions, rubrics, availability, and the open and end dates all stay as they are.</small></div></li>
       <li className="is-kept"><span><Icon name="check" /></span><div><strong>Accounts and consent are untouched</strong><small>Rosters, tokens, consent records, and guardian links are not affected.</small></div></li>
       <li className="is-kept"><span><Icon name="check" /></span><div><strong>The reset is written to the audit log</strong><small>Who reset what, and when, is recorded and cannot be edited afterwards.</small></div></li>

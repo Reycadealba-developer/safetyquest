@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { attemptScore, officialAttempt, officialResults, starsFor, studentTotals, totalStars, withStudentTotals } from "../../shared/scoring.ts";
+import { attemptScore, gradeSummary, officialAttempt, officialResults, starsFor, studentTotals, signed, testGains, totalStars, withStudentTotals } from "../../shared/scoring.ts";
 
 const attempt = (id: string, moduleId: number, practical: number, submitted: string, extra: Record<string, unknown> = {}) =>
   ({ id, studentId: "s1", sectionId: "a", moduleId, practical, accuracy: 80, reaction: 3, quality: "Complete", review: "Published", submitted, ...extra });
@@ -146,4 +146,21 @@ test("every app lesson's questions are exported for the server, with valid answe
       assert.ok(item.choices.length > 0 || item.expected.trim(), `${lesson.key}: "${item.prompt}" has no answer`);
     }
   }
+});
+
+test("test gains average only learners who took both tests", () => {
+  assert.equal(testGains([{ pre: { correct: 4, total: 10 } }]), null);
+  assert.deepEqual(testGains([
+    { pre: { correct: 4, total: 10 }, post: { correct: 9, total: 10 } },
+    { pre: { correct: 8, total: 10 }, post: { correct: 7, total: 10 } },
+    { pre: { correct: 0, total: 10 } },
+  ]), { learners: 2, pre: 60, post: 80, gain: 20 });
+  assert.deepEqual([signed(20), signed(0), signed(-10)], ["+20", "0", "-10"]);
+});
+
+test("a grade summary counts learners, not attempts, and keeps ungraded ones apart", () => {
+  const row = (studentId: string, moduleId: number, practical: number, review = "Published") => ({ studentId, moduleId, practical, quality: "Complete", review });
+  const rows = [row("a", 1, 100), row("a", 2, 60), row("b", 1, 50), row("c", 1, 90, "Awaiting review"), row("other", 1, 0)];
+  assert.deepEqual(gradeSummary(rows, ["a", "b", "c"], 70), { graded: 2, average: 70, passed: 1, failed: 1, ungraded: 1 });
+  assert.deepEqual(gradeSummary([], [], 70), { graded: 0, average: null, passed: 0, failed: 0, ungraded: 0 });
 });

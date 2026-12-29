@@ -8,7 +8,7 @@ import "./overview.css";
 const SHORTCUTS = [
   { label: "Academic Year", icon: "calendar", note: "Grade levels, sections, and student accounts" },
   { label: "Users", icon: "users", note: "Accounts, roles, and pending approvals" },
-  { label: "Reports", icon: "reports", note: "Scope-bound exports with completeness notes" },
+  { label: "Assessment Overview", icon: "assessment", note: "Practice attempts, scores, and pass rates" },
 ];
 
 // Audit entries are free text, so the timeline picks its icon from the action wording.
@@ -79,7 +79,7 @@ export default function Overview({ go }: { go: (page: string) => void }) {
           <Panel title="Learning progress" icon="graduation" note={`Completed modules across ${active.length} active students.`} action={<div className="overview-segment" role="group" aria-label="Group learning progress">{["Grade", "Section"].map(label => <button type="button" key={label} aria-pressed={group === label} onClick={() => setGroup(label)}>{label}</button>)}</div>}>
             <div className="overview-completion"><strong>{capacity ? Math.round(completed / capacity * 100) : 0}%</strong><span>Overall completion<small>{completed} of {capacity} modules completed</small></span></div>
             {!(group === "Grade" ? gradeRows : sectionRows).length ? <Empty text="No learning groups yet. Add grade levels and sections inside Academic Year." /> : <div className="overview-progress-list overview-scroll">{(group === "Grade" ? gradeRows : sectionRows).map(row => <Bar key={row.id} label={row.label} value={row.done} total={row.total} tint="mint" />)}</div>}
-            <button type="button" className="overview-text-link" onClick={() => go("Reports")}>View learning reports<Icon name="arrow" /></button>
+            <button type="button" className="overview-text-link" onClick={() => go("Assessment Overview")}>View assessment results<Icon name="arrow" /></button>
           </Panel>
           <Panel title="Needs attention" icon="bell" note="Choose an item to open its workspace."><ul className="overview-tasks">{tasks.map(task => <li key={task.label}><button type="button" onClick={() => go(task.page)}><Icon name={task.icon} /><span><strong>{task.label}</strong><small>{task.note}</small></span><b className={task.count ? "has-items" : ""}>{task.count}</b><Icon name="chevron" /></button></li>)}</ul></Panel>
         </div>
