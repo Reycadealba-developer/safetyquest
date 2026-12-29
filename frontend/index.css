@@ -152,6 +152,7 @@
   cursor: pointer;
   transition: filter .2s, box-shadow .2s, transform .2s;
 }
+.account-invite-done { width: 100%; margin-top: 25px; }
 .account-submit:hover { filter: brightness(1.06); box-shadow: 4px 7px 0 rgba(236, 110, 77, .2); transform: translateY(-1px); }
 .account-submit:active { transform: translateY(1px); box-shadow: 2px 3px 0 rgba(236, 110, 77, .16); }
 .account-submit svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
