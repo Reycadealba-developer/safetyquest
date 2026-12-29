@@ -66,34 +66,47 @@ export default function AcceptInvite({ token, onDone }: { token: string; onDone:
     }
   }
 
-  return <main className="account-shell">
-    <section className="account-panel">
-      <BrandLogo />
-      {done ? <>
-        <p className="account-eyebrow">READY</p>
-        <h1>You&apos;re verified.</h1>
-        <p>Your email is confirmed and your password is saved. Sign in to open the Super Admin console.</p>
-        <button type="button" className="account-submit" onClick={onDone}>Sign in</button>
-      </> : <>
-        <p className="account-eyebrow">SUPER ADMIN INVITE</p>
-        <h1>{otpSent ? "Enter your code." : "Create your password."}</h1>
-        <p>
-          {otpSent
-            ? (otpHint || `We sent a 6-digit code to ${email || "your email"}. Enter it below to finish.`)
-            : `${name ? `Welcome, ${name}. ` : ""}Create a password for ${email || "your invited account"} (8+ characters, letter and number), then we email a one-time code to verify.`}
-        </p>
-        <form className="account-form" onSubmit={event => void submit(event)}>
-          <label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} required minLength={8} autoComplete="new-password" disabled={busy || !email || otpSent} /></label>
-          <label>Confirm password<input type="password" value={confirm} onChange={e => setConfirm(e.target.value)} required minLength={8} autoComplete="new-password" disabled={busy || !email || otpSent} /></label>
-          {otpSent && <label>Verification code<input type="text" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} required minLength={6} maxLength={6} placeholder="6-digit code" disabled={busy} autoFocus /></label>}
-          {error && <p className="account-error" role="alert">{error}</p>}
-          <button type="submit" className="account-submit" disabled={busy || !email}>
-            {busy ? (otpSent ? "Verifying…" : "Sending code…") : otpSent ? "Verify and continue" : "Send verification code"}
-          </button>
-          {otpSent && <button type="button" className="account-text-button" disabled={busy} onClick={() => void sendOtp()}>Resend code</button>}
-        </form>
-      </>}
+  return <main className="account-page">
+    <section className="account-panel" aria-labelledby="account-title">
+      <div className="account-brand">
+        <BrandLogo />
+        <span>SafetyQuest</span>
+      </div>
+      <div className="account-content">
+        {done ? <>
+          <div className="account-eyebrow"><span />READY</div>
+          <h1 id="account-title">You&apos;re verified.</h1>
+          <p className="account-description">Your email is confirmed and your password is saved. Sign in to open the Super Admin console.</p>
+          <button type="button" className="account-submit account-invite-done" onClick={onDone}>Sign in</button>
+        </> : <>
+          <div className="account-eyebrow"><span />SUPER ADMIN INVITE</div>
+          <h1 id="account-title">{otpSent ? "Enter your code." : "Create your password."}</h1>
+          <p className="account-description">
+            {otpSent
+              ? (otpHint || `We sent a 6-digit code to ${email || "your email"}. Enter it below to finish.`)
+              : `${name ? `Welcome, ${name}. ` : ""}Create a password for ${email || "your invited account"} (8+ characters, letter and number), then we email a one-time code to verify.`}
+          </p>
+          <form className="account-form" onSubmit={event => void submit(event)}>
+            <label>Password<input type="password" value={password} onChange={e => setPassword(e.target.value)} required minLength={8} autoComplete="new-password" disabled={busy || !email || otpSent} /></label>
+            <label>Confirm password<input type="password" value={confirm} onChange={e => setConfirm(e.target.value)} required minLength={8} autoComplete="new-password" disabled={busy || !email || otpSent} /></label>
+            {otpSent && <label>Verification code<input type="text" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={e => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} required minLength={6} maxLength={6} placeholder="6-digit code" disabled={busy} autoFocus /></label>}
+            {error && <p className="account-error" role="alert">{error}</p>}
+            <button type="submit" className="account-submit" disabled={busy || !email}>
+              {busy ? (otpSent ? "Verifying…" : "Sending code…") : otpSent ? "Verify and continue" : "Send verification code"}
+            </button>
+            {otpSent && <button type="button" className="account-text-button" disabled={busy} onClick={() => void sendOtp()}>Resend code</button>}
+          </form>
+        </>}
+      </div>
     </section>
-    <AccountVisual />
+    <aside className="account-story" aria-label="About SafetyQuest">
+      <div className="account-story-content">
+        <span className="account-badge"><i />WELCOME TO THE TEAM</span>
+        <h2>Help every class<br /><em>be ready.</em></h2>
+        <p>Super Admins look after the accounts, sections, and lessons that keep SafetyQuest running.</p>
+        <AccountVisual />
+      </div>
+      <span className="account-story-footer">LEARN TODAY. BE READY WHEN IT MATTERS.</span>
+    </aside>
   </main>;
 }
