@@ -141,6 +141,8 @@ extension on _HomeShellState {
     final percent = done ? 100 : (learned ? 50 : 0) + (practiced ? 50 : 0);
     final status = content == null
         ? 'Coming soon'
+        : postTestDue(lesson, saved)
+        ? 'Post-test ready'
         : percent == 100
         ? 'Complete'
         : learned

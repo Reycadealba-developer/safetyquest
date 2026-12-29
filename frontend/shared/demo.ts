@@ -112,7 +112,8 @@ export const INITIAL_AUDIT: Audit[] = [
 export function csvDownload(name: string, rows: (string | number)[][]) {
   const escape = (cell: string | number) => {
     const raw = String(cell);
-    const safe = /^\s*[=+@-]/.test(raw) ? `'${raw}` : raw;
+    // A number cannot carry a formula, so a negative one stays a number.
+    const safe = typeof cell === "string" && /^\s*[=+@-]/.test(raw) ? `'${raw}` : raw;
     return `"${safe.split('"').join('""')}"`;
   };
   const blob = new Blob(["\uFEFF" + rows.map(row => row.map(escape).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8;" });

@@ -151,7 +151,7 @@ export default function AttemptDetail({ student, module, section, row, passMark,
           <Field label={`Teacher grade (%) · pass mark ${passMark}`} hint="Starts at the automatic score. Change it only when a retake or review is needed.">
             <input type="number" min={0} max={100} value={grade} onChange={event => setGrade(event.target.value)} />
           </Field>
-          <Field label="Age-appropriate feedback" hint="Keep it to the learning activity. No names, family situations, medical details, or allegations.">
+          <Field label="Feedback" hint="Keep it to the learning activity. No names, family situations, medical details, or allegations.">
             <textarea rows={4} value={feedback} onChange={event => setFeedback(event.target.value)} placeholder="You waited for cover well. Next time, wait for the signal before leaving the room." />
           </Field>
           <div className="sa-action-row">

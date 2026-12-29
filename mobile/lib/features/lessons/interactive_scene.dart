@@ -577,7 +577,7 @@ class TextChoiceList extends StatelessWidget {
           _TextChoiceRow(
             label: choices[i].label,
             state: !showResult
-                ? _RowState.idle
+                ? (i == picked ? _RowState.selected : _RowState.idle)
                 : choices[i].correct
                 ? _RowState.correct
                 : i == picked
@@ -591,7 +591,7 @@ class TextChoiceList extends StatelessWidget {
   }
 }
 
-enum _RowState { idle, correct, wrong, dim }
+enum _RowState { idle, selected, correct, wrong, dim }
 
 class _TextChoiceRow extends StatelessWidget {
   const _TextChoiceRow({
@@ -609,11 +609,13 @@ class _TextChoiceRow extends StatelessWidget {
     final bg = switch (state) {
       _RowState.correct => const Color(0xFFE8F3EC),
       _RowState.wrong => const Color(0xFFFDECEA),
+      _RowState.selected => QuestColors.peach.withValues(alpha: .55),
       _ => Colors.transparent,
     };
     final border = switch (state) {
       _RowState.correct => const Color(0xFF3F7D5C).withValues(alpha: .35),
       _RowState.wrong => QuestColors.coral.withValues(alpha: .4),
+      _RowState.selected => QuestColors.coral,
       _ => QuestColors.ink.withValues(alpha: .1),
     };
     return AnimatedOpacity(

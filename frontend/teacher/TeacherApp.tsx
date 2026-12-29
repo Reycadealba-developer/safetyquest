@@ -9,12 +9,14 @@ import Overview from "./Overview";
 import Classes from "./Classes";
 import Profile from "./Profile";
 import Announcements from "./Announcements";
+import Reports from "./Reports";
 import { statsFor, untakenLessons } from "./classData";
 import "./teacher.css";
 
 const NAV = [
   ["Overview", "overview", "Your classes, students, and progress at a glance"],
   ["Handled Classes", "sections", "Students, class progress, and assessment settings"],
+  ["Reports", "reports", "Grade summary and student accomplishments for your classes"],
   ["Announcements", "announcements", "Messages for families and learners in your sections"],
   ["Profile", "person", "Your information, teaching assignment, and security"],
 ];
@@ -161,6 +163,7 @@ function TeacherShell({ onSignOut }: { onSignOut: () => void }) {
             : <>
               {page === "Overview" && <Overview />}
               {page === "Handled Classes" && <Classes />}
+              {page === "Reports" && <Reports />}
               {page === "Announcements" && <Announcements />}
               {page === "Profile" && <Profile />}
             </>}

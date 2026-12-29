@@ -6,7 +6,7 @@ import { Empty, Note, Panel, Pill } from "../shared/ui";
 import ResetDialog from "../shared/ResetDialog";
 import AttemptDetail from "./AttemptDetail";
 import { moduleHasAppPack } from "../../shared/curriculum";
-import { attemptScore, averageScore, officialResults } from "../../shared/scoring";
+import { attemptScore, averageScore, officialResults, signed, testGains, testPercent, type TestScore } from "../../shared/scoring";
 import { resetCounts, type ResetScope } from "../../shared/resetLessons";
 import { api } from "../shared/api";
 import { PageHead } from "./TeacherUI";
@@ -24,6 +24,16 @@ const TABS = ["Students", "Lessons", "Assessment Details"];
 
 const nameOf = (student: User) => student.studentName?.trim() || student.name;
 const initials = (student: User) => nameOf(student).split(/\s+/).map(part => part[0]).slice(0, 2).join("").toUpperCase() || "S";
+
+/** A lesson's pre-test, post-test and gain, as three table cells. */
+function TestCells({ pre, post }: { pre?: TestScore; post?: TestScore }) {
+  const gains = testGains([{ pre, post }]);
+  return <>
+    <td className="sa-dim">{pre ? `${testPercent(pre)}%` : "—"}</td>
+    <td className="sa-dim">{post ? `${testPercent(post)}%` : "—"}</td>
+    <td>{gains ? <strong>{signed(gains.gain)}</strong> : <span className="sa-dim">—</span>}</td>
+  </>;
+}
 
 export default function Classes() {
   const { users, assessments, assignments, modules, settings } = useData();
@@ -184,6 +194,7 @@ function StudentRecord({ student, section, onBack }: { student: User; section: S
   const rows = assessments.filter(row => row.studentId === student.id);
   const lessons = allLessons(assignments, modules, section.id).filter(item => item.available);
   const average = averageScore(officialResults(rows, student.id));
+  const gains = testGains(progress.filter(row => row.studentId === student.id));
 
   // Opening an attempt replaces this record rather than stacking a dialog over it.
   if (showing) return <AttemptDetail student={student} module={showing.module} section={section} row={showing.row}
@@ -221,13 +232,14 @@ function StudentRecord({ student, section, onBack }: { student: User; section: S
         <div><dt>Lesson completion</dt><dd>{Math.min(student.completed, TOTAL_LESSONS)}<small>of {TOTAL_LESSONS} lessons</small></dd></div>
         <div><dt>Practical completion</dt><dd>{rows.length}<small>attempts recorded</small></dd></div>
         <div><dt>Average practical score</dt><dd>{average === null ? "—" : `${average}%`}<small>pass mark {passMark}%</small></dd></div>
+        <div><dt>Pre-test to post-test</dt><dd>{gains ? `${gains.pre}% → ${gains.post}%` : "—"}<small>{gains ? `${signed(gains.gain)} points · ${gains.learners} lesson${gains.learners === 1 ? "" : "s"} with both` : "no lesson has both yet"}</small></dd></div>
         <div><dt>Standing</dt><dd>{average === null ? "Pending" : average >= passMark ? "Pass" : "Fail"}<small>across recorded attempts</small></dd></div>
       </dl>
 
       <div className="tc-table-scroll"><table className="sa-table tc-table-wide">
-        <thead><tr><th>Lesson</th><th>Availability</th><th>Learn / Check</th><th>Check score</th><th>Practice</th><th>Score</th><th>Pass / Fail</th><th>Reaction time</th><th>Answers</th></tr></thead>
+        <thead><tr><th>Lesson</th><th>Availability</th><th>Pre-test</th><th>Post-test</th><th>Gain</th><th>Learn / Check</th><th>Check score</th><th>Practice</th><th>Score</th><th>Pass / Fail</th><th>Reaction time</th><th>Answers</th></tr></thead>
         <tbody>{lessons.length === 0
-          ? <tr><td colSpan={9} className="sa-dim">No lessons are open for this class yet.</td></tr>
+          ? <tr><td colSpan={12} className="sa-dim">No lessons are open for this class yet.</td></tr>
           : lessons.map(({ module, opens, due }) => {
           const standing = standingFor(student, module.id, rows, passMark, progress);
           const attempt = standing.attempt;
@@ -236,6 +248,7 @@ function StudentRecord({ student, section, onBack }: { student: User; section: S
             tabIndex={attempt ? 0 : undefined} onKeyDown={event => { if (event.key === "Enter") open(); }}>
             <td><strong>{module.name}</strong></td>
             <td><Pill>Active</Pill><small className="sa-cell-sub">{opens} — {due || "no end date"}</small></td>
+            <TestCells pre={standing.pre} post={standing.post} />
             <td>{standing.lessonDone ? <Pill>Complete</Pill> : <Pill>Pending</Pill>}</td>
             <td className="sa-dim">{standing.quizBest === null ? "—" : `${standing.quizBest}%`}</td>
             <td>{standing.practicalDone ? <Pill>Complete</Pill> : <Pill>Pending</Pill>}</td>
@@ -292,6 +305,7 @@ function Lessons({ section }: { section: Section }) {
         const finishedLesson = standings.filter(row => row.lessonDone).length;
         const finishedPractical = standings.filter(row => row.practicalDone).length;
         const passing = standings.filter(row => row.passed).length;
+        const gains = testGains(standings);
 
         return <li key={item.module.id} className={`tc-lesson-item ${open ? "is-open" : ""}`}>
           <button type="button" className="tc-lesson-row" aria-expanded={open} onClick={() => setOpenId(open ? 0 : item.module.id)}>
@@ -316,11 +330,12 @@ function Lessons({ section }: { section: Section }) {
               <div><dt>Learn / Check done</dt><dd>{finishedLesson}<small>of {roster.length} students</small></dd></div>
               <div><dt>Practice attempted</dt><dd>{finishedPractical}<small>of {roster.length} students</small></dd></div>
               <div><dt>Passing</dt><dd>{passing}<small>at {passMark}% pass mark</small></dd></div>
+              <div><dt>Pre-test to post-test</dt><dd>{gains ? `${gains.pre}% → ${gains.post}%` : "—"}<small>{gains ? `${signed(gains.gain)} points · ${gains.learners} took both` : "no learner has taken both yet"}</small></dd></div>
               <div><dt>Runs</dt><dd className="tc-fact-dates">{item.opens} — {item.due || "no end date"}<small>{item.module.domain} · v{item.module.version}</small></dd></div>
             </dl>
 
-            {roster.length === 0 ? <Empty text="No learners are enrolled in this class yet." /> : <div className="tc-table-scroll"><table className="sa-table tc-table-mid">
-              <thead><tr><th>Student</th><th>Student ID</th><th>Learn / Check</th><th>Check score</th><th>Practice</th><th>Practice score</th><th>Pass / Fail</th><th>Reaction time</th><th>Answers</th></tr></thead>
+            {roster.length === 0 ? <Empty text="No learners are enrolled in this class yet." /> : <div className="tc-table-scroll"><table className="sa-table tc-table-wide">
+              <thead><tr><th>Student</th><th>Student ID</th><th>Pre-test</th><th>Post-test</th><th>Gain</th><th>Learn / Check</th><th>Check score</th><th>Practice</th><th>Practice score</th><th>Pass / Fail</th><th>Reaction time</th><th>Answers</th></tr></thead>
               <tbody>{standings.map(standing => {
                 const attempt = standing.attempt;
                 const openAnswers = () => { if (attempt) setShowing({ row: attempt, module: item.module, student: standing.student }); };
@@ -328,6 +343,7 @@ function Lessons({ section }: { section: Section }) {
                   tabIndex={attempt ? 0 : undefined} onKeyDown={event => { if (event.key === "Enter") openAnswers(); }}>
                 <td><strong>{nameOf(standing.student)}</strong></td>
                 <td className="sa-mono sa-dim">{standing.student.name}</td>
+                <TestCells pre={standing.pre} post={standing.post} />
                 <td>{standing.lessonDone ? <Pill>Complete</Pill> : <Pill>Pending</Pill>}</td>
                 <td className="sa-dim">{standing.quizBest === null ? "—" : `${standing.quizBest}%`}</td>
                 <td>{standing.practicalDone ? <Pill>Complete</Pill> : <Pill>Pending</Pill>}</td>

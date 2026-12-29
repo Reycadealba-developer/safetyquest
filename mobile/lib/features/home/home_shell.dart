@@ -132,6 +132,10 @@ class _HomeShellState extends State<HomeShell> {
   /// whether any reached the server, so the school record can be re-read.
   Future<bool> _sendPending(String studentId) async {
     var sent = false;
+    // Tests go first and in the order taken: a pre-test before its post-test.
+    for (final row in await PendingTests.all(studentId)) {
+      if (await PendingTests.send(widget.api, row) != null) sent = true;
+    }
     // Lessons read offline go first, so a run sent next finds them recorded.
     for (final row in await PendingProgress.all()) {
       if (row['studentId'] != studentId) continue;
@@ -188,15 +192,23 @@ class _HomeShellState extends State<HomeShell> {
       // The school record is the truth for assigned lessons: lesson read,
       // Check score and practical score are taken as is. So the app shows
       // what the consoles show, and a teacher's reset clears them here too.
+      final unsent = await PendingTests.all(studentId);
       for (final row in next['lessons'] as List) {
         final lesson = row as Map;
+        final id = (lesson['id'] as num).toInt();
         await ProgressStore.replace(
           studentId,
-          (lesson['id'] as num).toInt(),
+          id,
           LessonProgress(
             learned: lesson['learned'] == true,
             quizBest: (lesson['quizBest'] as num?)?.toInt() ?? 0,
             practicalBest: (lesson['practicalBest'] as num?)?.toInt() ?? 0,
+            preScore:
+                (lesson['preScore'] as num?)?.toInt() ??
+                PendingTests.scoreIn(unsent, id, 'pre'),
+            postScore:
+                (lesson['postScore'] as num?)?.toInt() ??
+                PendingTests.scoreIn(unsent, id, 'post'),
           ),
         );
       }
@@ -307,6 +319,9 @@ class _HomeShellState extends State<HomeShell> {
   }
 
   bool _lessonNeedsWork(Map lesson) {
+    if (postTestDue(lesson, progress[(lesson['id'] as num).toInt()])) {
+      return true;
+    }
     if (lesson['completed'] == true) return false;
     if (lesson['learned'] != true) return true;
     return lesson['practice'] == true;

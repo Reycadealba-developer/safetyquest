@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { AdminState, AnswerRecord } from "../../shared/admin-schema.ts";
 import { reaches, scopesFor } from "../../shared/announcements.ts";
-import { attemptScore, officialAttempt, officialResults, passMarkFor, studentTotals, totalStars } from "../../shared/scoring.ts";
+import { attemptScore, officialAttempt, officialResults, passMarkFor, studentTotals, testPercent, totalStars, type TestScore } from "../../shared/scoring.ts";
 import { strongPasswordSchema } from "./password-policy.ts";
 
 export const studentIdSchema = z.string().trim().min(1).max(100).transform(value => value.toUpperCase());
@@ -87,6 +87,13 @@ export function practiceAccess(state: AdminState, student: Student, moduleId: nu
   return { practice: open, attemptsLeft: open ? Math.max(0, 1 + bonus - used) : 0 };
 }
 
+/** A pre-test or post-test, with every answer kept for the study. */
+export type KnowledgeTest = TestScore & { answers: AnswerRecord[]; takenAt: string };
+
+/** The score is counted here from the answers, never sent as a number. */
+export const testResult = (answers: AnswerRecord[], takenAt: string): KnowledgeTest =>
+  ({ correct: answers.filter(row => row.correct).length, total: answers.length, answers, takenAt });
+
 export type LearningProgress = {
   _id: string;
   studentId: string;
@@ -96,6 +103,9 @@ export type LearningProgress = {
   quiz: number;
   /** The latest Check answers, as the app recorded them. */
   answers?: AnswerRecord[];
+  /** The same questions before the lesson and after the practical, once each. */
+  pre?: KnowledgeTest;
+  post?: KnowledgeTest;
   updatedAt: string;
 };
 
@@ -157,6 +167,12 @@ export function mobileSnapshot(
       learned: saved?.learned === true || completedIds.has(row.id),
       quizBest: Math.max(saved?.quiz ?? 0, attempt?.accuracy ?? 0),
       practicalBest: practicalScore,
+      preScore: saved?.pre ? testPercent(saved.pre) : null,
+      postScore: saved?.post ? testPercent(saved.post) : null,
+      // The post-test opens once a practical run has ended, passed or not. A
+      // lesson assigned without a practical opens it after the Check.
+      practiced: state.assessments.some(item => item.studentId === userId && item.moduleId === row.id),
+      learnOnly: assignment?.phases === "Learn only",
       feedback: attempt?.feedback?.trim() || "",
       // Average decision time of the scored run, in seconds, for the scorecard.
       reaction: attempt ? attempt.reaction : null,

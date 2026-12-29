@@ -1,3 +1,4 @@
+import { isStudyGrade } from "./grades.ts";
 import { z } from "zod";
 import { CURRICULUM_MODULES } from "./curriculum.ts";
 
@@ -109,6 +110,8 @@ export function validateState(state: AdminState, previous: AdminState, accountId
   if (sameContent(state.assessments, previous.assessments) === false) fail("Assessment records are read-only for administrators.");
   for (const term of state.academicTerms) if (!state.academicYears.some(y => y.id === term.academicYearId)) fail("Term academic year does not exist.");
   for (const grade of state.grades) if (!state.academicYears.some(y => y.id === grade.academicYearId)) fail("Grade academic year does not exist.");
+  // A grade saved before this limit stays valid, so an older workspace can still be saved.
+  for (const grade of state.grades) if (!isStudyGrade(grade.level) && previous.grades.find(g => g.id === grade.id)?.level !== grade.level) fail("Only Grades 4, 5 and 6 can be added.");
   for (const section of state.sections) {
     const term = state.academicTerms.find(t => t.id === section.termId);
     if (!term || !state.grades.some(g => g.academicYearId === term.academicYearId && g.level === section.grade)) fail("Section needs an existing term and grade.");

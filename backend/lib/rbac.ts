@@ -23,13 +23,13 @@ export const RBAC: Record<Role, RoleRules> = {
     webSignIn: true,
     console: "admin",
     allows: ["/api/admin", "/api/auth"],
-    summary: "The whole deployment: accounts, academic year, curriculum, consent, reports, and audit.",
+    summary: "The whole deployment: accounts, academic year, curriculum, consent, and audit.",
   },
   Teacher: {
     webSignIn: true,
     console: "teacher",
     allows: ["/api/teacher", "/api/auth"],
-    summary: "Only the classes assigned to them, and the learners in those classes.",
+    summary: "Only the classes assigned to them, the learners in those classes, and their reports.",
   },
   Parent: {
     webSignIn: true,

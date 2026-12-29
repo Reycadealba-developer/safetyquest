@@ -77,8 +77,11 @@
 .tc-table-scroll::-webkit-scrollbar-track { border-radius: 8px; background: rgba(66, 21, 27, .05); }
 .tc-table-scroll::-webkit-scrollbar-thumb { border-radius: 8px; background: rgba(66, 21, 27, .2); }
 .tc-table-scroll::-webkit-scrollbar-thumb:hover { background: rgba(66, 21, 27, .33); }
-.tc-table-wide { min-width: 960px; }
+.tc-table-wide { min-width: 1130px; }
+.tc-table-wide :is(th, td) { padding-inline: 9px; }
 .tc-table-mid { min-width: 720px; }
+.tc-table-report { min-width: 960px; }
+.tc-table-report tfoot td { border-top: 1px solid var(--sa-line); border-bottom: 0; }
 
 /* Segmented switchers ---------------------------------------------------- */
 .tc-page .sa-tabs { gap: 5px; padding: 5px; border: 1px solid var(--sa-line); border-radius: 13px; background: rgba(255, 255, 255, .5); box-shadow: var(--clay-inset); }
@@ -172,7 +175,7 @@
 
 /* Lessons. Each lesson opens in place, so the class table belongs to the lesson
    above it rather than floating in a block of its own. */
-.tc-lesson-list { display: grid; gap: 9px; margin: 0 0 4px; padding: 0; list-style: none; }
+.tc-lesson-list { display: grid; gap: 9px; grid-template-columns: minmax(0, 1fr); margin: 0 0 4px; padding: 0; list-style: none; }
 .tc-lesson-item { border: 1px solid var(--sa-line); border-radius: 14px; background: var(--sa-card); box-shadow: var(--clay-raise); transition: border-color .16s, box-shadow .16s; }
 .tc-lesson-item.is-off { background: rgba(255, 255, 255, .5); box-shadow: var(--clay-inset); }
 .tc-lesson-item.is-open { border-color: var(--coral); box-shadow: 0 0 0 1px var(--coral), var(--clay-raise); }

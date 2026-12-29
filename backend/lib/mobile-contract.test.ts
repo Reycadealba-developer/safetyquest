@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { emptyAdminState } from "../../shared/admin-schema.ts";
-import { findMobileStudent, findSetupStudent, mobileRegistrationSchema, practiceAccess, mobileSnapshot, parentContactSchema, studentAnnouncements } from "./mobile-contract.ts";
+import { findMobileStudent, findSetupStudent, mobileRegistrationSchema, practiceAccess, mobileSnapshot, parentContactSchema, studentAnnouncements, testResult } from "./mobile-contract.ts";
 
 test("mobile setup normalizes contacts and rejects missing contact, mismatch, oversized password and privileged fields", () => {
   const input = { studentId: " sq-001 ", password: "a long password1", confirmPassword: "a long password1", parentContact: { kind: "email", value: " PARENT@example.com " } };
@@ -145,4 +145,24 @@ test("learners see their teacher's posts and school posts meant for students onl
   assert.deepEqual(seen.map(row => row.id), ["mine", "all-kids", "everyone", "grade5"]);
   assert.equal(seen[0].from, "Your teacher");
   assert.equal(seen[1].from, "Your school");
+});
+
+test("pre-test and post-test reach the app as scores and open the post-test after a run", () => {
+  const state = emptyAdminState();
+  const learner = { id: "s1", name: "SQ-001", studentName: "Ana Cruz", email: "", role: "Student" as const, status: "Active" as const, section: "a", completed: 0, score: 0, consent: false, assent: false };
+  state.users = [learner];
+  state.sections = [{ id: "a", name: "Kindness", grade: "5", teacherId: "t1", code: "c", enrollment: true }];
+  state.modules = [{ id: 1, name: "Lesson 1", domain: "Safety", status: "Published", version: 1, lessonPages: 3, questions: 0, scenarios: 0 }];
+  state.assignments = [{ id: "a1", moduleId: 1, version: 1, sectionId: "a", tokens: [], opens: "", due: "", phases: "Learn and Practice", retries: 0, simulation: true, status: "Published" }];
+  const answer = (correct: boolean) => ({ prompt: "Q", kind: "choice", choices: ["A", "B"], answer: 0, chosen: correct ? 0 : 1, chose: "A", expected: "A", correct });
+  const lesson = (progress: Parameters<typeof mobileSnapshot>[2]) => mobileSnapshot(state, "s1", progress).lessons[0];
+  assert.deepEqual([lesson([]).preScore, lesson([]).postScore, lesson([]).practiced], [null, null, false]);
+  const saved = { _id: "s1:1", studentId: "s1", sectionId: "a", moduleId: 1, learned: true, quiz: 80, updatedAt: "", pre: testResult([answer(true), answer(false)], "now") };
+  // A zero is a real score, not a test still to take.
+  assert.equal(lesson([{ ...saved, pre: testResult([answer(false)], "now") }]).preScore, 0);
+  state.assessments = [{ id: "r1", studentId: "s1", sectionId: "a", moduleId: 1, practical: 10, accuracy: 50, reaction: 3, quality: "Interrupted", review: "Awaiting review" }];
+  const after = mobileSnapshot(state, "s1", [{ ...saved, post: testResult([answer(true), answer(true)], "now") }]);
+  assert.deepEqual([after.lessons[0].preScore, after.lessons[0].postScore, after.lessons[0].practiced], [50, 100, true]);
+  // The tests never move the grade.
+  assert.equal(after.student.score, 0);
 });

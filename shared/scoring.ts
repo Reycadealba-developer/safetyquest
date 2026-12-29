@@ -67,6 +67,14 @@ export function officialResultsFor<T extends Attempt>(rows: T[]): T[] {
 export const averageScore = (rows: Pick<Attempt, "practical" | "grade">[]) =>
   rows.length ? Math.round(rows.reduce((sum, row) => sum + attemptScore(row), 0) / rows.length) : null;
 
+/** A group of learners' grades: how many have one, their average, and who met the pass mark. */
+export function gradeSummary(rows: Attempt[], studentIds: string[], passMark: number) {
+  const results = studentIds.map(id => officialResults(rows, id));
+  const averages = results.map(averageScore).filter((average): average is number => average !== null);
+  const passed = averages.filter(average => average >= passMark).length;
+  return { graded: averages.length, average: averageScore(results.flat()), passed, failed: averages.length - passed, ungraded: studentIds.length - averages.length };
+}
+
 /** A learner's modules finished and overall score, derived from their attempts. */
 export function studentTotals(rows: Attempt[], studentId: string) {
   const results = officialResults(rows, studentId);
@@ -87,6 +95,23 @@ export const starsFor = (percent: number) => percent >= 83 ? 3 : percent >= 67 ?
 /** Stars a learner has collected: the stars of each module's official result, added up. */
 export const totalStars = (rows: Pick<Attempt, "practical" | "grade">[]) =>
   rows.reduce((sum, row) => sum + starsFor(attemptScore(row)), 0);
+
+/** One pre-test or post-test as recorded: right answers out of all questions. */
+export type TestScore = { correct: number; total: number };
+
+export const testPercent = (test: TestScore) => Math.round(test.correct / test.total * 100);
+
+/** Average pre-test, post-test and gain in percentage points. Only learners who
+    took both count, so the two averages always describe the same learners. */
+export function testGains(rows: { pre?: TestScore; post?: TestScore }[]) {
+  const pairs = rows.flatMap(row => row.pre && row.post ? [{ pre: testPercent(row.pre), post: testPercent(row.post) }] : []);
+  if (!pairs.length) return null;
+  const mean = (pick: (pair: typeof pairs[number]) => number) => Math.round(pairs.reduce((sum, pair) => sum + pick(pair), 0) / pairs.length);
+  return { learners: pairs.length, pre: mean(pair => pair.pre), post: mean(pair => pair.post), gain: mean(pair => pair.post - pair.pre) };
+}
+
+/** A gain the way both consoles print it: +50, 0 or -10. */
+export const signed = (points: number) => points > 0 ? `+${points}` : String(points);
 
 /** A section's own pass mark wins over the school default, exactly as on the app. */
 export const passMarkFor = (section: { passingScore?: number | null } | undefined, fallback: number) =>

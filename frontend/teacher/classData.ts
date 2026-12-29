@@ -1,6 +1,6 @@
 import type { AssessmentRow, Assignment, Module, Section, User } from "../shared/demo";
 import type { LearningProgressRow } from "../shared/store";
-import { attemptScore, averageScore, latestAttempt, officialAttempt, officialResultsFor } from "../../shared/scoring";
+import { attemptScore, averageScore, latestAttempt, officialAttempt, officialResultsFor, type TestScore } from "../../shared/scoring";
 
 /** A learner's standing in one lesson: did they finish Learn/Check, did they attempt the
     practical, and how did that attempt score against the class pass mark. */
@@ -8,6 +8,8 @@ export type LessonStanding = {
   student: User;
   lessonDone: boolean;
   quizBest: number | null;
+  pre?: TestScore;
+  post?: TestScore;
   practicalDone: boolean;
   /** The attempt behind the score, or the newest one still waiting on the teacher. */
   attempt?: AssessmentRow;
@@ -104,7 +106,10 @@ export function standingFor(student: User, moduleId: number, rows: AssessmentRow
   return {
     student,
     lessonDone: lessonDone(student, moduleId, progress, rows),
-    quizBest: phase1 ? Math.max(phase1.quiz, official?.accuracy ?? 0) : attempt ? attempt.accuracy : null,
+    // A record that holds only a pre-test has no Check score yet.
+    quizBest: phase1 && (phase1.learned || phase1.quiz > 0) ? Math.max(phase1.quiz, official?.accuracy ?? 0) : attempt ? attempt.accuracy : null,
+    pre: phase1?.pre,
+    post: phase1?.post,
     practicalDone: Boolean(attempt),
     attempt,
     awaiting: !official && Boolean(attempt),
