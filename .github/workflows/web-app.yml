@@ -8,7 +8,7 @@
 #   2. Settings > Secrets and variables > Actions > Variables > API_BASE_URL = the
 #      https:// address of the school server (the same value the Android build uses).
 #   3. On the school server set WEB_APP_ORIGIN to the Pages origin if it is not
-#      https://reycadealba07192303-ai.github.io (it is the default).
+#      https://reycadealba-developer.github.io (it is the default).
 name: Publish web app
 
 on:

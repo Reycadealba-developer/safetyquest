@@ -17,7 +17,7 @@ if (existsSync(envFile)) {
 /* The student app's web build (installed on iPhones from Safari) is hosted on GitHub
    Pages, so the browser treats its calls to /api/mobile as cross-site. Only that one
    address may read the replies. Set WEB_APP_ORIGIN to change it. */
-const webAppOrigin = (process.env.WEB_APP_ORIGIN ?? "https://reycadealba07192303-ai.github.io").replace(/\/$/, "");
+const webAppOrigin = (process.env.WEB_APP_ORIGIN ?? "https://reycadealba-developer.github.io").replace(/\/$/, "");
 
 const config: NextConfig = {
   poweredByHeader: false,
