@@ -15,12 +15,12 @@ import { IDLE_MINUTES, useIdleTimeout } from "./shared/useIdleTimeout";
 const NAV = [["#home", "Home"], ["#about", "About"], ["#features", "Features"], ["#how", "How it works"]];
 const TOPICS = [["01", "Earthquake", "coral"], ["02", "Fire safety", "orange"], ["03", "Flood safety", "blue"], ["04", "First aid", "yellow"], ["05", "Online safety", "lilac"], ["06", "Storm ready", "mint"]];
 // Built from mobile/ and attached to the latest GitHub release; too big to ship with the site.
-const APK_URL = "https://github.com/reycadealba07192303-ai/safetyquest/releases/latest/download/SafetyQuest.apk";
+const APK_URL = "https://github.com/Reycadealba-developer/safetyquest/releases/latest/download/SafetyQuest.apk";
 // The student app built for the web by .github/workflows/web-app.yml and hosted on GitHub Pages.
 // An iPhone cannot install an APK, so this is how iOS students get the app.
-const WEB_APP_URL = "https://reycadealba07192303-ai.github.io/safetyquest/";
+const WEB_APP_URL = "https://reycadealba-developer.github.io/safetyquest/";
 // Advanced: an unsigned iOS build from .github/workflows/ios-ipa.yml, for AltStore or Sideloadly.
-const IPA_URL = "https://github.com/reycadealba07192303-ai/safetyquest/releases/latest/download/SafetyQuest.ipa";
+const IPA_URL = "https://github.com/Reycadealba-developer/safetyquest/releases/latest/download/SafetyQuest.ipa";
 const IOS_STEPS = [
   ["Open it in Safari", "On your iPhone or iPad, tap Open on iPhone. It must be Safari, not Chrome or the Facebook browser. If the link opens somewhere else, copy it and paste it into Safari."],
   ["Tap Share", "Tap the Share button, the square with an arrow pointing up, at the bottom of the screen (at the top on iPad)."],
