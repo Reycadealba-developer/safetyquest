@@ -1,3 +1,4 @@
+import { isLessonOpen } from "../../shared/schedule.ts";
 import { z } from "zod";
 import type { AdminState, AnswerRecord } from "../../shared/admin-schema.ts";
 import { reaches, scopesFor } from "../../shared/announcements.ts";
@@ -48,28 +49,13 @@ export function findSetupStudent(state: AdminState, studentId: string) {
 
 type Student = AdminState["users"][number];
 
-/** Teacher dates may be ISO (`2026-03-26`) or display form (`Mar 26, 2026`). */
-function scheduleTime(value: string | undefined, endOfDay = false): number | null {
-  if (!value?.trim()) return null;
-  const ms = Date.parse(value);
-  if (Number.isNaN(ms)) return null;
-  if (!endOfDay) return ms;
-  const day = new Date(ms);
-  day.setHours(23, 59, 59, 999);
-  return day.getTime();
-}
-
 /** Published assignments for this learner that are inside their open→due window. */
 const openAssignments = (state: AdminState, student: Student) => {
   const now = Date.now();
   return state.assignments.filter(row => {
     if (row.status !== "Published" || row.sectionId !== student.section) return false;
     if (row.tokens.length > 0 && !row.tokens.includes(student.name)) return false;
-    const opens = scheduleTime(row.opens);
-    const due = scheduleTime(row.due, true);
-    if (opens !== null && opens > now) return false;
-    if (due !== null && due < now) return false;
-    return true;
+    return isLessonOpen(row.opens, row.due, now);
   });
 };
 

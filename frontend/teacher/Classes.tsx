@@ -5,13 +5,14 @@ import { useData } from "../shared/store";
 import { Empty, Note, Panel, Pill } from "../shared/ui";
 import ResetDialog from "../shared/ResetDialog";
 import AttemptDetail from "./AttemptDetail";
+import { isPastDue } from "../../shared/schedule";
 import { moduleHasAppPack } from "../../shared/curriculum";
 import { attemptScore, averageScore, officialResults, signed, testGains, testPercent, type TestScore } from "../../shared/scoring";
 import { resetCounts, type ResetScope } from "../../shared/resetLessons";
 import { api } from "../shared/api";
 import { PageHead } from "./TeacherUI";
 import ClassCard, { gradeTint } from "./ClassCard";
-import { TOTAL_LESSONS, addDays, allLessons, fromInputDate, isOverdue, standingFor, statsFor, toInputDate, type ClassLesson } from "./classData";
+import { TOTAL_LESSONS, addDays, allLessons, fromInputDate, standingFor, statsFor, toInputDate, type ClassLesson } from "./classData";
 import { downloadScorecardsPdf } from "./scorecardsPdf";
 import TeacherAddStudent from "./TeacherAddStudent";
 import { TeacherEditStudent, TeacherRemoveStudent, removeBlocker } from "./TeacherEditStudent";
@@ -315,7 +316,7 @@ function Lessons({ section }: { section: Section }) {
               <small>
                 <i className="tc-lesson-dot is-on" aria-hidden="true" />
                 {item.opens} — {item.due || "no end date"}
-                {isOverdue(item.due) && <em className="tc-past-due"> · past due</em>}
+                {isPastDue(item.due) && <em className="tc-past-due"> · past due</em>}
               </small>
             </span>
             <span className="tc-lesson-counts">

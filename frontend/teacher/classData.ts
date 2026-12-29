@@ -1,3 +1,4 @@
+import { isLessonOpen } from "../../shared/schedule";
 import type { AssessmentRow, Assignment, Module, Section, User } from "../shared/demo";
 import type { LearningProgressRow } from "../shared/store";
 import { attemptScore, averageScore, latestAttempt, officialAttempt, officialResultsFor, type TestScore } from "../../shared/scoring";
@@ -24,30 +25,10 @@ export const TOTAL_LESSONS = 15;
 
 export const passMarkOf = (section: Section | undefined, fallback: number) => section?.passingScore ?? fallback;
 
-/** Teacher dates may be ISO (`2026-03-26`) or display form (`Mar 26, 2026`). */
-function scheduleTime(value: string | undefined, endOfDay = false): number | null {
-  if (!value?.trim()) return null;
-  const ms = Date.parse(value);
-  if (Number.isNaN(ms)) return null;
-  if (!endOfDay) return ms;
-  const day = new Date(ms);
-  day.setHours(23, 59, 59, 999);
-  return day.getTime();
-}
-
-/** True while now is inside the assignment's open→due window (empty dates = always). */
-export function assignmentInWindow(opens: string, due: string, now = Date.now()) {
-  const openAt = scheduleTime(opens);
-  const dueAt = scheduleTime(due, true);
-  if (openAt !== null && openAt > now) return false;
-  if (dueAt !== null && dueAt < now) return false;
-  return true;
-}
-
 /** Published lessons a class is currently working on (inside the date window). */
 export function activeLessons(assignments: Assignment[], modules: Module[], sectionId: string) {
   return assignments
-    .filter(item => item.sectionId === sectionId && item.status === "Published" && assignmentInWindow(item.opens, item.due))
+    .filter(item => item.sectionId === sectionId && item.status === "Published" && isLessonOpen(item.opens, item.due))
     .map(item => ({ assignment: item, module: modules.find(module => module.id === item.moduleId) }))
     .filter((row): row is { assignment: Assignment; module: Module } => Boolean(row.module));
 }
@@ -84,11 +65,6 @@ export const addDays = (days: number) => {
   const date = new Date();
   date.setDate(date.getDate() + days);
   return date.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" });
-};
-/** A due date that has passed, on a lesson the class can still open. */
-export const isOverdue = (due: string) => {
-  const parsed = new Date(due);
-  return !Number.isNaN(parsed.getTime()) && parsed.getTime() < Date.now();
 };
 
 /** Phase 1 Learn/Check is done once the mobile app reports it, or a published practice exists. */
