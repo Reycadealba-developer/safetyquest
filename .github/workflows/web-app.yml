@@ -68,6 +68,13 @@ jobs:
       - name: Version browser assets to avoid stale image caches
         run: python3 tool/package_web.py
 
+      - name: Keep recent releases online for apps that are still open
+        env:
+          PAGES_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+        run: |
+          python3 -m unittest discover -s tool -p "*_test.py"
+          python3 tool/keep_releases.py
+
       - uses: actions/upload-pages-artifact@v5
         with:
           path: mobile/build/web

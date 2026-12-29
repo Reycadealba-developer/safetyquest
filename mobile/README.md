@@ -60,6 +60,10 @@ requests new image URLs instead of reusing previously cached LFS pointer respons
 For a local packaged build, set `GITHUB_SHA` to a commit hash before running the
 packager; plain `flutter build web` continues to work without packaging.
 
+Each deploy replaces the whole site, so `tool/keep_releases.py` then copies the
+three previous releases from the live site into the new build. Without them, an
+app that was open during a deploy loses its pictures until it is refreshed.
+
 Interactive scenes share Flutter's image cache for dimensions and display rather
 than decoding a second full-size copy. Image listeners release their resources
 when a scene changes or closes. Failed scene images show a retry action and do
